@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MauriGPT</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f0f0f;
+      color: #e8e8e8;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: #1a1a1a;
+      border-bottom: 1px solid #2a2a2a;
+      flex-shrink: 0;
+    }
+
+    header h1 { font-size: 1.1rem; font-weight: 600; letter-spacing: 0.5px; }
+
+    .model-switcher {
+      display: flex;
+      gap: 8px;
+    }
+
+    .model-btn {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid #444;
+      background: transparent;
+      color: #aaa;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .model-btn:hover { border-color: #888; color: #ddd; }
+
+    .model-btn.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #fff;
+    }
+
+    .model-btn.unavailable {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      margin-right: 5px;
+      background: #555;
+    }
+    .status-dot.online { background: #22c55e; }
+
+    /* ── Messages ── */
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scroll-behavior: smooth;
+    }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 72%;
+    }
+
+    .msg.user  { align-self: flex-end; align-items: flex-end; }
+    .msg.bot   { align-self: flex-start; align-items: flex-start; }
+
+    .msg-label {
+      font-size: 0.7rem;
+      color: #666;
+      margin-bottom: 3px;
+      padding: 0 4px;
+    }
+
+    .msg-bubble {
+      padding: 10px 14px;
+      border-radius: 18px;
+      line-height: 1.5;
+      font-size: 0.93rem;
+      word-break: break-word;
+    }
+
+    .msg.user  .msg-bubble { background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
+    .msg.bot   .msg-bubble { background: #1e1e1e; color: #e8e8e8; border-bottom-left-radius: 4px; border: 1px solid #2a2a2a; }
+
+    .msg-model-tag {
+      font-size: 0.65rem;
+      color: #555;
+      margin-top: 3px;
+      padding: 0 4px;
+    }
+
+    /* typing indicator */
+    .typing .msg-bubble {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      padding: 12px 16px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #555; animation: blink 1.2s infinite; }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink { 0%,80%,100% { opacity:0.2 } 40% { opacity:1 } }
+
+    /* ── Input bar ── */
+    #input-bar {
+      display: flex;
+      gap: 10px;
+      padding: 14px 20px;
+      background: #1a1a1a;
+      border-top: 1px solid #2a2a2a;
+      flex-shrink: 0;
+    }
+
+    #msg-input {
+      flex: 1;
+      background: #262626;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #e8e8e8;
+      font-size: 0.93rem;
+      outline: none;
+      resize: none;
+      height: 44px;
+      max-height: 120px;
+      overflow-y: auto;
+      line-height: 1.5;
+      transition: border-color 0.15s;
+    }
+    #msg-input:focus { border-color: #2563eb; }
+    #msg-input::placeholder { color: #555; }
+
+    #send-btn {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-size: 1.1rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #send-btn:hover { background: #1d4ed8; }
+    #send-btn:disabled { background: #1e3a6e; cursor: not-allowed; }
+
+    /* ── Settings panel ── */
+    #settings-toggle {
+      background: none;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #888;
+      padding: 4px 10px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    #settings-toggle:hover { color: #ddd; border-color: #555; }
+
+    #settings-panel {
+      display: none;
+      background: #1a1a1a;
+      border-top: 1px solid #2a2a2a;
+      padding: 14px 20px;
+      flex-shrink: 0;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    #settings-panel.open { display: flex; }
+
+    .setting {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 140px;
+    }
+    .setting label { font-size: 0.75rem; color: #888; }
+    .setting input[type=range] { accent-color: #2563eb; }
+    .setting span { font-size: 0.78rem; color: #aaa; }
+    .setting input[type=text] {
+      background: #262626;
+      border: 1px solid #333;
+      border-radius: 6px;
+      color: #e8e8e8;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+      outline: none;
+      width: 100%;
+    }
+
+    #reset-btn {
+      align-self: flex-end;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid #ef4444;
+      background: transparent;
+      color: #ef4444;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    #reset-btn:hover { background: #ef444420; }
+
+    /* scrollbar */
+    #messages::-webkit-scrollbar { width: 6px; }
+    #messages::-webkit-scrollbar-track { background: transparent; }
+    #messages::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>MauriGPT</h1>
+  <div style="display:flex; gap:10px; align-items:center;">
+    <button id="settings-toggle">⚙ Settings</button>
+    <div class="model-switcher" id="model-switcher"></div>
+  </div>
+</header>
+
+<!-- Settings panel -->
+<div id="settings-panel">
+  <div class="setting">
+    <label>Your name</label>
+    <input type="text" id="prompt-as" value="Rebeca" />
+  </div>
+  <div class="setting">
+    <label>Temperature <span id="temp-val">0.9</span></label>
+    <input type="range" id="temperature" min="0.1" max="2.0" step="0.05" value="0.9" />
+  </div>
+  <div class="setting">
+    <label>Top-K <span id="topk-val">50</span></label>
+    <input type="range" id="top-k" min="0" max="100" step="1" value="50" />
+  </div>
+  <div class="setting">
+    <label>Top-P <span id="topp-val">0.0</span></label>
+    <input type="range" id="top-p" min="0" max="1" step="0.05" value="0" />
+  </div>
+  <div class="setting">
+    <label>Max tokens <span id="maxtok-val">200</span></label>
+    <input type="range" id="max-tokens" min="20" max="400" step="10" value="200" />
+  </div>
+  <button id="reset-btn">🗑 Reset context</button>
+</div>
+
+<!-- Chat messages -->
+<div id="messages">
+  <div class="msg bot">
+    <div class="msg-label">MauriGPT</div>
+    <div class="msg-bubble">Hey! Select a model above and start chatting.</div>
+  </div>
+</div>
+
+<!-- Input bar -->
+<div id="input-bar">
+  <textarea id="msg-input" placeholder="Type a message..." rows="1"></textarea>
+  <button id="send-btn">➤</button>
+</div>
+
+<script>
+  let activeModel = null;
+  let availableModels = {};
+
+  // ── Fetch available models ──
+  async function loadModels() {
+    const res  = await fetch("/api/models");
+    const data = await res.json();
+    const switcher = document.getElementById("model-switcher");
+    switcher.innerHTML = "";
+
+    const modelLabels = { custom: "Custom GPT", finetuned: "Fine-tuned GPT-2" };
+
+    data.available.forEach(key => {
+      availableModels[key] = data.users[key];
+      const btn = document.createElement("button");
+      btn.className = "model-btn";
+      btn.dataset.model = key;
+      btn.innerHTML = `<span class="status-dot online"></span>${modelLabels[key] || key}`;
+      btn.onclick = () => switchModel(key);
+      switcher.appendChild(btn);
+    });
+
+    // activate first available
+    if (data.available.length > 0) switchModel(data.available[0]);
+  }
+
+  function switchModel(key) {
+    activeModel = key;
+    document.querySelectorAll(".model-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.model === key);
+    });
+  }
+
+  // ── Settings ──
+  document.getElementById("settings-toggle").onclick = () => {
+    document.getElementById("settings-panel").classList.toggle("open");
+  };
+
+  ["temperature","top-k","top-p","max-tokens"].forEach(id => {
+    const input = document.getElementById(id);
+    const span  = document.getElementById(id.replace("-","") === "topk" ? "topk-val"
+                                          : id.replace("-","") === "topp" ? "topp-val"
+                                          : id + "-val");
+    const valMap = {"temperature":"temp-val","top-k":"topk-val","top-p":"topp-val","max-tokens":"maxtok-val"};
+    input.oninput = () => document.getElementById(valMap[id]).textContent = input.value;
+  });
+
+  document.getElementById("reset-btn").onclick = async () => {
+    await fetch("/api/reset", { method:"POST" });
+    addMessage("Context reset.", "bot", "system");
+  };
+
+  // ── Chat ──
+  function addMessage(text, role, modelKey) {
+    const feed  = document.getElementById("messages");
+    const wrap  = document.createElement("div");
+    wrap.className = `msg ${role}`;
+
+    const label = document.createElement("div");
+    label.className = "msg-label";
+    label.textContent = role === "user"
+      ? (document.getElementById("prompt-as").value || "You")
+      : (availableModels[modelKey] || modelKey || "Bot");
+    wrap.appendChild(label);
+
+    const bubble = document.createElement("div");
+    bubble.className = "msg-bubble";
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+
+    if (role === "bot" && modelKey && modelKey !== "system") {
+      const tag = document.createElement("div");
+      tag.className = "msg-model-tag";
+      tag.textContent = modelKey === "finetuned" ? "Fine-tuned GPT-2" : "Custom GPT";
+      wrap.appendChild(tag);
+    }
+
+    feed.appendChild(wrap);
+    feed.scrollTop = feed.scrollHeight;
+    return wrap;
+  }
+
+  function addTyping() {
+    const feed = document.getElementById("messages");
+    const wrap = document.createElement("div");
+    wrap.className = "msg bot typing";
+    wrap.innerHTML = `<div class="msg-bubble"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`;
+    feed.appendChild(wrap);
+    feed.scrollTop = feed.scrollHeight;
+    return wrap;
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById("msg-input");
+    const text  = input.value.trim();
+    if (!text || !activeModel) return;
+
+    input.value = "";
+    input.style.height = "44px";
+    document.getElementById("send-btn").disabled = true;
+
+    addMessage(text, "user", activeModel);
+    const typing = addTyping();
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message:     text,
+          model:       activeModel,
+          temperature: parseFloat(document.getElementById("temperature").value),
+          top_k:       parseInt(document.getElementById("top-k").value),
+          top_p:       parseFloat(document.getElementById("top-p").value),
+          max_tokens:  parseInt(document.getElementById("max-tokens").value),
+        }),
+      });
+      const data = await res.json();
+      typing.remove();
+      addMessage(data.response || "(empty response)", "bot", data.model);
+    } catch (e) {
+      typing.remove();
+      addMessage("Error: could not reach server.", "bot", "system");
+    }
+
+    document.getElementById("send-btn").disabled = false;
+    input.focus();
+  }
+
+  // Send on Enter (Shift+Enter for newline)
+  document.getElementById("msg-input").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+  document.getElementById("send-btn").onclick = sendMessage;
+
+  // Auto-resize textarea
+  document.getElementById("msg-input").addEventListener("input", function () {
+    this.style.height = "44px";
+    this.style.height = Math.min(this.scrollHeight, 120) + "px";
+  });
+
+  loadModels();
+</script>
+</body>
+</html>

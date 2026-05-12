@@ -1,0 +1,33 @@
+# ── Model checkpoints ──
+*.pt
+*.pth
+*.bin
+*.safetensors
+
+# ── Fine-tuned model directory ──
+miau_ft/
+
+# ── Tokenizer (rebuilt from data) ──
+tokenizer.json
+bpe_tokenizer.json
+
+# ── Training data (private chat logs) ──
+*.txt
+
+# ── Python ──
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+venv/
+.venv/
+env/
+
+# ── OS ──
+.DS_Store
+Thumbs.db
+
+# ── IDEs ──
+.vscode/
+.idea/
+*.swp
